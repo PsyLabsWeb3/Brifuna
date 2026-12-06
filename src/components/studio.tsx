@@ -12,7 +12,7 @@ import { Logo, Artwork } from "./visuals";
 import { privyAppId } from "./providers";
 import { assertTerms, signPayment } from "@/lib/payment";
 import { readApiJson } from "@/lib/api-response";
-import { money, type Brand, type Order, type Proposal } from "@/lib/types";
+import { money, type Brand, type Order, type Proposal, type SellerStatus } from "@/lib/types";
 
 const emptyBrand: Brand = { name: "", description: "", audience: "", tone: "Cercano y natural", colors: ["#F4C99E", "#826897", "#23284F"], references: [] };
 const labels: Record<string,string> = { draft: "En preparación", quoted: "Por aprobar", approved: "Aprobado",
@@ -32,6 +32,7 @@ function ConnectedStudio() {
   const [view,setView] = useState<View>("overview"), [brief,setBrief] = useState("");
   const [busy,setBusy] = useState<string|null>(null), [error,setError] = useState<string|null>(null);
   const [notice,setNotice] = useState<string|null>(null);
+  const [sellerStatus,setSellerStatus] = useState<SellerStatus|null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(()=>{
     if(!authenticated||!payerWallet){setBalance(null);return;}
@@ -75,6 +76,19 @@ function ConnectedStudio() {
     },5000);
     return ()=>{live=false;clearInterval(interval);};
   },[order?.id,order?.state,api]);
+  useEffect(()=>{
+    let live=true;
+    api("/seller").then(value=>{if(live)setSellerStatus(value);}).catch(()=>{if(live)setSellerStatus(null);});
+    return()=>{live=false;};
+  },[api,order?.id,order?.state]);
+  const refreshQuote = ()=>work("Actualizando la cotización",async()=>{
+    if(!order||order.payment)return;
+    if(!payerWallet)throw new Error("Tu wallet se está preparando. Inténtalo en unos segundos.");
+    if(["draft","quoted"].includes(order.state))
+      await api("/orders/"+order.id+"/proposals",{proposals:order.proposals});
+    const response=await api("/orders/"+order.id+"/quote",{payer:payerWallet.address});
+    setOrder(response.order);setNotice("Revisa la cotización actualizada antes de aprobar y pagar.");
+  });
   const saveBrand = ()=>work("Guardando tu marca",async()=>{
     const d=await api("/brand",brand);setBrand(d.brand);setView("create");setNotice("Tu marca ya tiene un lugar.");
   });
@@ -155,6 +169,10 @@ function ConnectedStudio() {
     {!signedIn?<div className="login-panel"><span className="eyebrow">TU PRÓXIMA BUENA IDEA EMPIEZA AQUÍ</span><h1>Un espacio para<br/>hacer crecer tu marca.</h1><p>Entra con tu correo para guardar tus referencias,<br/>preparar tus piezas y volver cuando quieras.</p><button className="button accent-bg" onClick={login} disabled={!ready}>Entrar al estudio <ArrowUpRight size={18}/></button><div className="login-art"><Artwork variant={0}/><Artwork variant={1}/><Artwork variant={2}/></div></div>:
     <>{error&&<div role="alert" className="message error">{error}<button aria-label="Cerrar aviso" onClick={()=>setError(null)}><X size={16}/></button></div>}
     {notice&&<div role="status" className="message success"><CheckCircle2 size={18}/>{notice}</div>}
+    {sellerStatus?.required&&sellerStatus.authorized&&sellerStatus.seller&&<div className="seller-banner">
+      <ShieldCheck size={18}/><span>Vendedor autorizado en Odeleite: <strong>{sellerStatus.seller.businessName}</strong> · Self #{sellerStatus.seller.selfAgentId}</span>
+      <a href={sellerStatus.seller.verificationUrl} target="_blank" rel="noreferrer">Consultar autorización <ArrowUpRight size={13}/></a>
+    </div>}
     {busy&&<div role="status" className="busy-overlay"><LoaderCircle className="spin" size={22}/>{busy}<span>Un momento, estamos cuidando los detalles.</span></div>}
     {view==="overview"&&<Overview brand={brand} orders={orders} onNew={()=>setView(brand.id?"create":"brand")} onOpen={o=>{setOrder(o);setView("order");api("/orders/"+o.id).then(d=>setOrder(d.order)).catch(e=>setError(e.message));}}/>}
     {view==="brand"&&<><PageTitle eyebrow="EL PUNTO DE PARTIDA" title="Primero, tu esencia." description="Un poco de contexto para que cada pieza se sienta tuya."/>
@@ -192,9 +210,14 @@ function ConnectedStudio() {
       })}</div>
       <div className="panel purchase-panel"><div><div className="purchase-title"><ShieldCheck size={21}/><h3>{labels[order.state]??order.state}</h3></div>
         {order.quote?<div className="cost-breakdown"><span>Generación <strong>{money(order.quote.baseAtomic)} USDC</strong></span><span>Brifuna · 0,5 % <strong>{money(order.quote.feeAtomic)} USDC</strong></span><span className="total">Total <strong>{money(order.quote.totalAtomic)} USDC</strong></span></div>:<p>Confirmaremos el coste de ReelMotion + 0,5 % antes de que firmes el pago.</p>}
+        {order.quote?.seller&&<div className="seller-details"><strong>Vendedor de esta cotización: {order.quote.seller.businessName}</strong>
+          <span>Self Agent ID #{order.quote.seller.selfAgentId} · Autorización de Odeleite incluida en tu aprobación.</span>
+          <details><summary>Ver cuenta y wallet receptora</summary><span>{order.quote.seller.payTo}</span>
+            <a href={order.quote.seller.verificationUrl} target="_blank" rel="noreferrer">Consultar vigencia en Odeleite</a>
+            <small>Prueba de autorización de la cuenta y control de las llaves. No es verificación legal del negocio.</small></details></div>}
         {order.payment?.txHash&&<a className="text-link" href={"https://celoscan.io/tx/"+order.payment.txHash} target="_blank" rel="noreferrer">Ver comprobante de pago <ArrowUpRight size={14}/></a>}
         {order.refundPendingAtomic!=="0"&&<p className="refund-note">Reembolso pendiente: {money(order.refundPendingAtomic)} USDC por las piezas que fallaron.</p>}
-      </div>{!order.payment&&order.state!=="cancelled"&&<div className="purchase-actions">{["draft","quoted"].includes(order.state)&&<button className="button outline" disabled={!!busy} onClick={saveProposals}>Guardar ajustes</button>}<button className="button accent-bg" disabled={!!busy} onClick={buy}>Aprobar y generar <ArrowUpRight size={17}/></button><small>Tu wallet confirmará el contenido y el pago.</small></div>}</div>
+      </div>{!order.payment&&order.state!=="cancelled"&&<div className="purchase-actions">{["draft","quoted"].includes(order.state)&&<button className="button outline" disabled={!!busy} onClick={saveProposals}>Guardar ajustes</button>}{["quoted","approved","authorized"].includes(order.state)&&<button className="button outline" disabled={!!busy} onClick={refreshQuote}>Actualizar cotización</button>}<button className="button accent-bg" disabled={!!busy} onClick={buy}>Aprobar y generar <ArrowUpRight size={17}/></button><small>Tu wallet confirmará el contenido y el pago.</small></div>}</div>
     </>}
     </>}
   </Shell>;

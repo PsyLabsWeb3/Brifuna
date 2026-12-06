@@ -506,3 +506,12 @@ button svg,a svg{flex-shrink:0}
 .button.dark:hover:not(:disabled),.button.outline:hover:not(:disabled){background:var(--surface-hover)}
 .nav-links a:hover,.text-link:hover{color:var(--peach)}
 .button:active:not(:disabled){transform:translateY(0)}
+
+.seller-banner{display:flex;align-items:center;flex-wrap:wrap;gap:10px;border:1px solid var(--line);border-radius:8px;padding:13px 16px;margin-bottom:20px;font-size:11px;color:var(--ink);background:var(--surface)}
+.seller-banner a{display:inline-flex;align-items:center;gap:4px;text-decoration:underline;margin-left:auto}
+.seller-details{display:grid;gap:7px;font-size:10px;line-height:1.6;margin:15px 0;color:var(--muted)}
+.seller-details strong{color:var(--ink);font-weight:600}
+.seller-details details{max-width:100%;overflow-wrap:anywhere}
+.seller-details details[open]{display:grid;gap:7px}
+.seller-details details span,.seller-details details small,.seller-details details a{display:block;margin-top:7px}
+.seller-details a{text-decoration:underline}

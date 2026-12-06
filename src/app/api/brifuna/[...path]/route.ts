@@ -5,7 +5,7 @@ export const maxDuration = 90;
 async function proxy(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const pathname = path.join("/");
-  if (!/^(capabilities|brand|references|orders(?:\/[0-9a-f-]{36}(?:\/(?:proposals|quote|approve|prepare|purchase|cancel))?)?)$/.test(pathname))
+  if (!/^(capabilities|seller|brand|references|orders(?:\/[0-9a-f-]{36}(?:\/(?:proposals|quote|approve|prepare|purchase|cancel))?)?)$/.test(pathname))
     return Response.json({ error: { code: "NOT_FOUND", message: "Ruta no disponible." } }, { status: 404 });
   const base = process.env.PAYGRID_API_URL;
   if (!base) return Response.json({ error: { code: "SERVICE_NOT_CONFIGURED", message: "El estudio estará disponible en breve." } }, { status: 503 });

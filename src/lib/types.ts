@@ -1,6 +1,13 @@
 export type Brand = { id?: string; name: string; description: string; audience: string; tone: string; colors: string[]; references: string[] };
 export type Proposal = { title: string; prompt: string; caption: string };
+export type SellerAuthorization = {
+  issuer: string; authorizationId: string; businessId: string; businessName: string;
+  selfAgentId: string; agentAddress: string; payTo: string; serviceOrigin: string;
+  resourcePrefix: string; authorizedAt: string; verificationUrl: string;
+};
+export type SellerStatus = { required: boolean; authorized: boolean; seller: SellerAuthorization | null };
 export type Quote = {
+  seller?: SellerAuthorization;
   id: string; payer: string; agent: string; payTo: string; asset: string; totalAtomic: string;
   baseAtomic: string; feeAtomic: string; expiresAt: string; contentHash: string; model: string;
 };
