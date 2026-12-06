@@ -48,6 +48,8 @@ El catálogo actual usa nano-banana-2, 1:1, y el worker consulta tareas cada cin
 
 ## Despliegue y candidatura
 
+Antes de probar el dashboard, comprobar que `GET https://api.celopaygrid.xyz/api/brifuna/capabilities` devuelve JSON del módulo. Un `404 Not Found` en texto indica que ese backend todavía no expone Brifuna: desplegar la imagen de la rama `codex/brifuna-mvp` siguiendo `BRIFUNA.md`, o apuntar `PAYGRID_API_URL` al backend correcto. En producción, usar `PAYGRID_API_URL=https://api.celopaygrid.xyz` sin añadir `/api/brifuna`; el proxy añade la ruta.
+
 Vercel debe apuntar a este repositorio con las variables de .env.example. El dominio previsto es brifuna.celopaygrid.xyz. El frontend está preparado; este trabajo no configura DNS ni publica una candidatura.
 
 Antes del canario: registrar un PayTo exclusivo de Brifuna en Loops y publicar el repositorio; revisar los borradores antes de enviarlos. Configurar las identidades ERC-8004 y Self con sus direcciones reales. El endpoint /.well-known/agent-registration.json ofrece metadatos de registro; declara active=false y x402Support=false mientras no se haya validado el servicio público.

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { proxyApiResponse } from "@/lib/api-response";
 export const runtime = "nodejs";
 export const maxDuration = 90;
 async function proxy(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
@@ -28,10 +29,7 @@ async function proxy(req: NextRequest, context: { params: Promise<{ path: string
       method: req.method, headers, body: body as BodyInit | undefined,
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(80_000),
     });
-    const output = new Headers({ "Cache-Control": "private, no-store", "Content-Type": "application/json" });
-    for (const name of ["payment-required","payment-response","retry-after"])
-      if (res.headers.has(name)) output.set(name,res.headers.get(name)!);
-    return new Response(res.body, { status: res.status, headers: output });
+    return await proxyApiResponse(res);
   } catch {
     return Response.json({ error: { code: "SERVICE_UNAVAILABLE", message: "No pudimos conectar con el estudio. Tu pedido se conserva." } }, { status: 503 });
   }

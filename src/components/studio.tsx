@@ -11,6 +11,7 @@ import { celo } from "viem/chains";
 import { Logo, Artwork } from "./visuals";
 import { privyAppId } from "./providers";
 import { assertTerms, signPayment } from "@/lib/payment";
+import { readApiJson } from "@/lib/api-response";
 import { money, type Brand, type Order, type Proposal } from "@/lib/types";
 
 const emptyBrand: Brand = { name: "", description: "", audience: "", tone: "Cercano y natural", colors: ["#F4C99E", "#826897", "#23284F"], references: [] };
@@ -49,7 +50,7 @@ function ConnectedStudio() {
   },[getAccessToken]);
   const api = useCallback(async (path: string, body?: unknown) => {
     const res = await request(path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
-    const data = await res.json();
+    const data = await readApiJson(res);
     if (!res.ok) throw new Error(data.error?.message ?? "No se pudo completar la operación.");
     return data;
   },[request]);
@@ -80,7 +81,7 @@ function ConnectedStudio() {
   const upload = (file: File)=>work("Subiendo referencia",async()=>{
     if (brand.references.length>=4) throw new Error("Puedes guardar hasta cuatro referencias.");
     const form=new FormData();form.append("file",file);
-    const res=await request("/references",{method:"POST",body:form});const d=await res.json();
+    const res=await request("/references",{method:"POST",body:form});const d=await readApiJson(res);
     if(!res.ok)throw new Error(d.error?.message??"No se pudo subir la imagen.");
     setBrand(b=>({...b,references:[...b.references,d.path]}));setPreviews(p=>[...p,d.previewUrl]);
   });
@@ -115,11 +116,11 @@ function ConnectedStudio() {
     const headers={"Idempotency-Key":"brifuna-"+order.id,"X-Brifuna-Authorization":prepared.authorization};
     const challenge=await request(path,{method:"POST",headers});
     if(challenge.status!==402){
-      const d=await challenge.json();
+      const d=await readApiJson(challenge);
       if(!challenge.ok)throw new Error(d.error?.message??"No se pudo preparar el pago.");
       setOrder(d.order);return;
     }
-    const required=await challenge.json() as PaymentRequired;
+    const required=await readApiJson(challenge) as PaymentRequired;
     const resource=required.resource?.url??"";
     // Host may differ from the same-origin proxy, but the backend fixes this order-specific resource.
     if(!resource.endsWith("/api/brifuna/orders/"+order.id+"/purchase"))throw new Error("El recurso de pago no coincide.");
@@ -128,7 +129,7 @@ function ConnectedStudio() {
     const signature=await signPayment(required,current.quote!,provider);
     setBusy("Enviando tu pedido");
     const response=await request(path,{method:"POST",headers:{...headers,"PAYMENT-SIGNATURE":signature}});
-    const result=await response.json();
+    const result=await readApiJson(response);
     if(!response.ok)throw new Error(result.error?.message??"Consulta el estado de tu pedido antes de volver a intentarlo.");
     setOrder(result.order);setNotice("Pedido recibido. Puedes cerrar el estudio y regresar más tarde.");
   });
